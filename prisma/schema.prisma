@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+generator fieldEncryptionMigrations {
+  provider = "prisma-field-encryption"
+  output   = "./migrations"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("SUPABASE_DB_URL")
+  directUrl = env("SHADOW_DATABASE_URL")
+}
+
+model subscriptions {
+  id              String   @id @default(uuid())
+  /// @encrypted
+  name            String
+  /// @encrypted
+  notes           String?
+  url             String?
+  /// @encrypted
+  price           String   @default("0")
+  paid            String
+  notify          Boolean  @default(false)
+  date            String
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  user_id         String   @db.Uuid
+  active          Boolean? @default(true)
+  cancelled_at    String?
+  nameHash        String?
+  /// @encrypted
+  expected_amount String?  @default("0")
+  user            users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, date], map: "idx_subscriptions_user_date")
+}
+
+model expenses {
+  id              String     @id @default(uuid())
+  /// @encrypted
+  name            String
+  /// @encrypted
+  notes           String?
+  /// @encrypted
+  price           String     @default("0")
+  paid_via        String     @default("")
+  date            String
+  created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime   @default(now()) @updatedAt @db.Timestamptz(6)
+  user_id         String     @db.Uuid
+  nameHash        String?
+  category_id     String     @db.Uuid
+  /// @encrypted
+  expected_amount String?
+  category        categories @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  user            users      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, date], map: "idx_expenses_user_date")
+}
+
+model income {
+  id              String     @id @default(uuid())
+  /// @encrypted
+  name            String
+  /// @encrypted
+  notes           String?
+  /// @encrypted
+  price           String     @default("0")
+  date            String
+  created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime   @default(now()) @updatedAt @db.Timestamptz(6)
+  user_id         String     @db.Uuid
+  nameHash        String?
+  category_id     String     @db.Uuid
+  /// @encrypted
+  expected_amount String?    @default("0")
+  category        categories @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  user            users      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, date], map: "idx_income_user_date")
+}
+
+model investments {
+  id              String     @id @default(uuid())
+  /// @encrypted
+  name            String
+  /// @encrypted
+  notes           String?
+  /// @encrypted
+  price           String     @default("0")
+  /// @encrypted
+  units           String     @default("0")
+  date            String
+  created_at      DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime   @default(now()) @updatedAt @db.Timestamptz(6)
+  user_id         String     @db.Uuid
+  nameHash        String?
+  category_id     String     @db.Uuid
+  /// @encrypted
+  expected_amount String?    @default("0")
+  category        categories @relation(fields: [category_id], references: [id], onDelete: Cascade)
+  user            users      @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, date], map: "idx_investments_user_date")
+}
+
+model categories {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  emoji       String?
+  type        CategoryType
+  user_id     String?       @db.Uuid
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
+  user        users?        @relation(fields: [user_id], references: [id])
+  expenses    expenses[]
+  income      income[]
+  investments investments[]
+
+  @@unique([name, type, user_id], name: "unique_category_per_user")
+}
+
+model users {
+  id                         String          @id @db.Uuid
+  email                      String          @unique
+  created_at                 DateTime        @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
+  currency                   String          @default("PK")
+  locale                     String          @default("en")
+  order_identifier           String?
+  order_store_id             String?
+  order_number               String?
+  order_status               String?
+  billing_start_date         String?
+  plan_status                String          @default("basic")
+  trial_start_date           DateTime        @default(now()) @db.Timestamptz(6)
+  usage                      Int             @default(0)
+  basic_usage_limit_email    Boolean         @default(false)
+  new_signup_email           Boolean         @default(false)
+  premium_plan_expired_email Boolean         @default(false)
+  premium_usage_limit_email  Boolean         @default(false)
+  monthly_email_report       Boolean         @default(false)
+  Category                   categories[]
+  expenses                   expenses[]
+  income                     income[]
+  investments                investments[]
+  subscriptions              subscriptions[]
+}
+
+model feedbacks {
+  id         Int      @id @default(autoincrement())
+  message    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  user_id    String   @db.Uuid
+}
+
+model contact {
+  id         Int      @id @default(autoincrement())
+  message    String
+  subject    String
+  email      String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+}
+
+enum CategoryType {
+  EXPENSE
+  INCOME
+  INVESTMENT
+  SUBSCRIPTION
+}
